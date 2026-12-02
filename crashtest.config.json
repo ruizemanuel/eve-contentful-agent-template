@@ -1,0 +1,137 @@
+{
+  "env": {
+    "CONTENTFUL_SPACE_IDS": "demo",
+    "CONTENTFUL_MANAGEMENT_TOKEN": "ct-placeholder",
+    "SLACK_CONNECTOR": "slack/crashtest",
+    "CONTENTFUL_COMPONENT_TYPES": "{\"demo\":[\"note\"]}"
+  },
+  "auth": {
+    "authenticator": "crashtest",
+    "principalType": "user",
+    "principalId": "user:crashtest"
+  },
+  "scenarios": {
+    "create_contentful_entry": {
+      "input": {
+        "space": "demo",
+        "contentTypeId": "note",
+        "fields": [
+          {
+            "fieldId": "title",
+            "value": "Crash test note"
+          }
+        ],
+        "assets": null,
+        "resumeFrom": null
+      }
+    }
+  },
+  "identity": {
+    "create_contentful_entry": ["contentTypeId", "fields", "space"]
+  },
+  "fixtures": [
+    {
+      "method": "GET",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/locales*",
+      "body": {
+        "items": [
+          {
+            "code": "en-US",
+            "default": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/content_types/note*",
+      "body": {
+        "sys": {
+          "id": "note"
+        },
+        "fields": [
+          {
+            "id": "title",
+            "name": "Title",
+            "type": "Symbol",
+            "required": true,
+            "localized": false,
+            "validations": []
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/entries*",
+      "status": 201,
+      "body": {
+        "sys": {
+          "id": "ent1",
+          "version": 1,
+          "contentType": {
+            "sys": {
+              "id": "note"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "PUT",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/entries/ent1/published",
+      "body": {
+        "sys": {
+          "id": "{{path.-2}}",
+          "version": 2,
+          "publishedVersion": 1
+        }
+      }
+    },
+    {
+      "method": "PUT",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/entries/*/published",
+      "body": {
+        "sys": {
+          "id": "{{path.-2}}",
+          "version": 2,
+          "publishedVersion": 1
+        }
+      },
+      "repeat": {
+        "status": 409,
+        "body": {
+          "sys": {
+            "type": "Error",
+            "id": "VersionMismatch"
+          }
+        }
+      }
+    },
+    {
+      "method": "PUT",
+      "url": "https://api.contentful.com/spaces/demo/environments/master/entries/*",
+      "body": {
+        "sys": {
+          "id": "{{path.-1}}",
+          "version": 1,
+          "contentType": {
+            "sys": {
+              "id": "note"
+            }
+          }
+        },
+        "fields": "{{body.fields}}"
+      },
+      "repeat": {
+        "status": 409,
+        "body": {
+          "sys": {
+            "type": "Error",
+            "id": "VersionMismatch"
+          }
+        }
+      }
+    }
+  ]
+}
