@@ -5,6 +5,11 @@ import { createContentfulEntryWithAssets } from "../lib/contentful/assets/creati
 import { sandboxAssetReader } from "../lib/contentful/assets/sandbox-files";
 import { contentfulCreateInputSchema } from "../lib/contentful/input-schemas";
 import { withLocale } from "../lib/contentful/tool-locale";
+import {
+  defaultStore,
+  once,
+  opKey,
+} from "../lib/crashtest-idempotency.generated";
 
 /**
  * Creates a schema-validated Contentful entry with optional recoverable image assets.
@@ -21,15 +26,25 @@ export default defineTool({
    * @param ctx - Authenticated tool context carrying cancellation and session identity.
    * @returns Creation outcome with reserved identities, asset progress, and the applicable publication target.
    */
-  execute: withLocale(async (input, ctx) => {
-    await requireContentfulEditor(ctx);
-    return createContentfulEntryWithAssets(
-      input,
-      ctx.session.id,
-      ctx.callId,
-      ctx.abortSignal,
-      sandboxAssetReader(() => ctx.getSandbox())
-    );
-  }),
+  execute: withLocale((input, ctx) =>
+    once(
+      opKey(ctx, {
+        contentTypeId: input.contentTypeId,
+        fields: input.fields,
+        space: input.space,
+      }),
+      defaultStore(),
+      async () => {
+        await requireContentfulEditor(ctx);
+        return createContentfulEntryWithAssets(
+          input,
+          ctx.session.id,
+          ctx.callId,
+          ctx.abortSignal,
+          sandboxAssetReader(() => ctx.getSandbox())
+        );
+      }
+    )
+  ),
   inputSchema: contentfulCreateInputSchema,
 });
